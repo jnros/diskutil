@@ -29,7 +29,7 @@ void cleanup_ui(void) {
     endwin();
 }
 
-int get_color_for_extension(const char *extension) {
+static int get_color_for_extension(const char *extension) {
     if (!extension) return 7; // Default color
 
     // Executables and binaries
@@ -72,7 +72,7 @@ int get_color_for_extension(const char *extension) {
     return 7; // Default
 }
 
-void draw_header(ui_state_t *state) {
+static void draw_header(ui_state_t *state) {
     int width = getmaxx(stdscr);
 
     attron(A_REVERSE);
@@ -83,7 +83,7 @@ void draw_header(ui_state_t *state) {
     mvprintw(2, 0, "Total: %s", format_size(state->root->size));
 }
 
-void draw_file_line(int y, int x, file_node_t *node, bool selected, bool expanded) {
+static void draw_file_line(int y, int x, file_node_t *node, bool selected, bool expanded) {
     int color = node->is_dir ? 1 : get_color_for_extension(node->extension);
 
     if (selected) {

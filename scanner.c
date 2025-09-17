@@ -1,5 +1,42 @@
 #include "diskutil.h"
 
+static file_node_t* find_node_by_path(file_node_t *node, const char *path) {
+    if (!node || !path) return NULL;
+    if (strcmp(node->full_path, path) == 0) return node;
+
+    for (size_t i = 0; i < node->child_count; i++) {
+        file_node_t *found = find_node_by_path(node->children[i], path);
+        if (found) return found;
+    }
+    return NULL;
+}
+
+static uint64_t calculate_sizes_recursive(file_node_t *node) {
+    if (!node) return 0;
+
+    if (!node->is_dir) {
+        // File - size already set
+        return node->size;
+    }
+
+    // Directory - sum up all children
+    uint64_t total = 0;
+    for (size_t i = 0; i < node->child_count; i++) {
+        total += calculate_sizes_recursive(node->children[i]);
+    }
+    node->size = total;
+    return total;
+}
+
+static void sort_recursive(file_node_t *node) {
+    if (!node || !node->is_dir) return;
+
+    sort_children_by_size(node);
+    for (size_t i = 0; i < node->child_count; i++) {
+        sort_recursive(node->children[i]);
+    }
+}
+
 scanner_context_t* create_scanner_context(int thread_count) {
     scanner_context_t *ctx = malloc(sizeof(scanner_context_t));
     if (!ctx) return NULL;
@@ -63,17 +100,6 @@ void* scanner_thread(void *arg) {
         pthread_mutex_lock(&ctx->tree_mutex);
 
         // Simple recursive search to find the node
-        file_node_t* find_node_by_path(file_node_t *node, const char *path) {
-            if (!node || !path) return NULL;
-            if (strcmp(node->full_path, path) == 0) return node;
-
-            for (size_t i = 0; i < node->child_count; i++) {
-                file_node_t *found = find_node_by_path(node->children[i], path);
-                if (found) return found;
-            }
-            return NULL;
-        }
-
         dir_node = find_node_by_path(ctx->root, dir_path);
         pthread_mutex_unlock(&ctx->tree_mutex);
 
@@ -241,35 +267,9 @@ void scan_directory_parallel(const char *root_path, int thread_count, file_node_
     printf("\nScanning complete!\n");
 
     // Calculate directory sizes by summing children (post-order traversal)
-    uint64_t calculate_sizes_recursive(file_node_t *node) {
-        if (!node) return 0;
-
-        if (!node->is_dir) {
-            // File - size already set
-            return node->size;
-        }
-
-        // Directory - sum up all children
-        uint64_t total = 0;
-        for (size_t i = 0; i < node->child_count; i++) {
-            total += calculate_sizes_recursive(node->children[i]);
-        }
-        node->size = total;
-        return total;
-    }
-
     calculate_sizes_recursive(ctx->root);
 
     // Sort all directories by size
-    void sort_recursive(file_node_t *node) {
-        if (!node || !node->is_dir) return;
-
-        sort_children_by_size(node);
-        for (size_t i = 0; i < node->child_count; i++) {
-            sort_recursive(node->children[i]);
-        }
-    }
-
     sort_recursive(ctx->root);
 
     *result = ctx->root;

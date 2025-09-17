@@ -1,6 +1,6 @@
 #include "diskutil.h"
 
-void print_usage(const char *program_name) {
+static void print_usage(const char *program_name) {
     printf("Usage: %s [options] [directory]\n\n", program_name);
     printf("Options:\n");
     printf("  -t, --threads NUM    Number of scanner threads (default: 4)\n");
@@ -37,28 +37,6 @@ char* format_size(uint64_t bytes) {
     return buffer;
 }
 
-void print_tree_simple(file_node_t *node, int depth) {
-    if (!node) return;
-
-    // Print indentation
-    for (int i = 0; i < depth; i++) {
-        printf("  ");
-    }
-
-    // Print node info
-    printf("%s %s", node->is_dir ? "[DIR]" : "[FILE]", node->name);
-    if (node->extension) {
-        printf(" [%s]", node->extension);
-    }
-    printf(" (%s)\n", format_size(node->size));
-
-    // Print children (limit depth for initial test)
-    if (node->is_dir && depth < 2) {
-        for (size_t i = 0; i < node->child_count; i++) {
-            print_tree_simple(node->children[i], depth + 1);
-        }
-    }
-}
 
 int main(int argc, char *argv[]) {
     int thread_count = DEFAULT_THREADS;
@@ -118,6 +96,10 @@ int main(int argc, char *argv[]) {
     printf("   Press Enter to continue...");
     fflush(stdout);
     getchar();
+
+    // Clear any remaining input buffer
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF);
 
     // Initialize and run interactive UI
     init_ui();
